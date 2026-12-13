@@ -11,3 +11,5 @@ A personal daily website: diary, mood tracker, meditation timer and daily words 
 All records stay private in your own browser (nothing is uploaded). Use **History → Download backup** sometimes.
 
 Install it on your phone/computer like an app ("Add to Home Screen" / "Install"); it also works offline.
+
+**New:** PIN lock, diary writing prompts + word count, "Memories" from 1 week / 1 month / 3 months / 1 year ago, weekly report, light/dark mode and 6 colour themes (History → Settings).

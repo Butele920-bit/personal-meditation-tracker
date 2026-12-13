@@ -1,6 +1,6 @@
 // Offline support: always try the network first (so updates show up),
 // fall back to the saved copy when there's no internet.
-const CACHE = 'daily-path-v3';
+const CACHE = 'daily-path-v4';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

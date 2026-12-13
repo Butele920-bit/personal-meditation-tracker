@@ -6,6 +6,12 @@
   <meta name="theme-color" content="#1f2a44" />
   <title>My Daily Path</title>
   <link rel="stylesheet" href="style.css" />
+  <script>
+    // apply saved theme before the page draws (no flash)
+    try { const t = JSON.parse(localStorage.getItem('dailyPath.theme') || '{}');
+      if (t.mode && t.mode !== 'auto') document.documentElement.dataset.mode = t.mode;
+      if (t.accent && t.accent !== 'green') document.documentElement.dataset.accent = t.accent; } catch (e) {}
+  </script>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon-192.png" />
@@ -13,6 +19,18 @@
   <meta name="apple-mobile-web-app-title" content="Daily Path" />
 </head>
 <body>
+  <div id="lock" class="lock" hidden>
+    <div class="lock-box">
+      <div class="lock-icon">🔒</div>
+      <h2>Welcome back</h2>
+      <p class="muted">Enter your PIN to open your diary</p>
+      <input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••" />
+      <p id="lock-msg" class="lock-msg"></p>
+      <button id="lock-go" class="primary">Unlock</button>
+      <button id="lock-forgot" class="link small-text">Forgot PIN?</button>
+    </div>
+  </div>
+
   <header class="top">
     <div>
       <h1>My Daily Path</h1>
@@ -58,6 +76,11 @@
         </ul>
       </div>
 
+      <div class="card memories" id="memories" hidden>
+        <h2>📖 Memories</h2>
+        <div id="memories-list"></div>
+      </div>
+
       <div class="card">
         <h2>Today's one goal</h2>
         <input id="goal-input" type="text" placeholder="The most important thing I will do today…" />
@@ -93,6 +116,13 @@
         </div>
         <label for="diary-did">What did I do today?</label>
         <textarea id="diary-did" rows="5" placeholder="Work, study, people I met, small wins…"></textarea>
+        <div class="prompt">
+          <span>💡 <span id="prompt-text"></span></span>
+          <div class="row">
+            <button id="prompt-use" class="ghost small">Write about this</button>
+            <button id="prompt-next" class="ghost small">Another idea</button>
+          </div>
+        </div>
         <label for="diary-say">What do I want to say?</label>
         <textarea id="diary-say" rows="6" placeholder="Thoughts, worries, hopes, lessons, gratitude…"></textarea>
         <label for="diary-grateful">One thing I'm grateful for</label>
@@ -170,6 +200,17 @@
 
     <!-- HISTORY -->
     <section id="tab-history" class="tab">
+      <div class="card report">
+        <div class="row between">
+          <h2>📊 Weekly report</h2>
+          <div class="row week-nav">
+            <button id="week-prev" class="ghost small" aria-label="Previous week">‹</button>
+            <span id="week-label" class="muted small-text"></span>
+            <button id="week-next" class="ghost small" aria-label="Next week">›</button>
+          </div>
+        </div>
+        <div id="report-body"></div>
+      </div>
       <div class="card">
         <div class="row between">
           <h2>Past days</h2>
@@ -183,6 +224,21 @@
         <div class="row">
           <button id="export-btn" class="ghost">Download backup</button>
           <label class="ghost button-like">Restore backup<input id="import-file" type="file" accept="application/json" hidden /></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>⚙️ Settings</h2>
+        <label>Light or dark</label>
+        <div class="chips" id="mode-chips"></div>
+        <label>Colour</label>
+        <div class="swatches" id="accent-chips"></div>
+        <label>PIN lock</label>
+        <p class="muted small-text" id="pin-status"></p>
+        <div class="row">
+          <input id="pin-new" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN (4–8 digits)" style="width:200px" />
+          <button id="pin-set" class="ghost small">Set PIN</button>
+          <button id="pin-remove" class="ghost small" hidden>Remove PIN</button>
+          <button id="pin-lock-now" class="ghost small" hidden>Lock now</button>
         </div>
       </div>
     </section>

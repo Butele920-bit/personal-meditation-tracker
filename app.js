@@ -75,7 +75,7 @@
   const openTab = (name) => {
     $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     $$('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
-    if (name === 'history') renderHistory();
+    if (name === 'history') { renderHistory(); renderReport(); }
     if (name === 'mood') { renderMoodStrip(); renderMoodChart(); }
     location.hash = name;
     window.scrollTo({ top: 0 });
@@ -90,6 +90,7 @@
     $('#diary-did').value = e.did || '';
     $('#diary-say').value = e.say || '';
     $('#diary-grateful').value = e.grateful || '';
+    if (typeof wordCount === 'function') $('#diary-saved').textContent = `Saves automatically · ${wordCount()} words`;
   };
   let diaryTimer;
   const saveDiary = () => {
@@ -98,8 +99,8 @@
     else delete data.diary[dDate.value];
     save();
     clearTimeout(diaryTimer);
-    $('#diary-saved').textContent = 'Saved ✓';
-    diaryTimer = setTimeout(() => ($('#diary-saved').textContent = 'Saves automatically as you type.'), 1500);
+    $('#diary-saved').textContent = `Saved ✓ · ${wordCount()} words`;
+    diaryTimer = setTimeout(() => ($('#diary-saved').textContent = `Saves automatically · ${wordCount()} words`), 1500);
     refreshToday();
   };
   ['#diary-did', '#diary-say', '#diary-grateful'].forEach((s) => $(s).addEventListener('input', saveDiary));
@@ -460,12 +461,153 @@
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#install-btn').hidden = false; });
   $('#install-btn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install-btn').hidden = true; };
 
+  // ---------- writing prompts ----------
+  const PROMPTS = [
+    'What made me smile today?', 'What is one thing I learned today?', 'What was hard today, and how did I handle it?',
+    'Who helped me today, or who did I help?', 'What am I proud of this week?', 'What is worrying me, and what small step can I take?',
+    'If tomorrow is a great day, what will I have done?', 'What do I want to remember about today?',
+    'What drained my energy today? What gave me energy?', 'What would I tell a friend who had my day?',
+    'What is one habit I want to get better at, and why?', 'Where did I waste time today, and how can I use it better tomorrow?',
+    'What is a goal I am working towards? How close am I?', 'Describe a moment today when I felt calm.',
+    'What am I looking forward to?', 'What did I do today that my future self will thank me for?',
+    'What is something I need to forgive myself for?', 'Which person do I want to spend more time with, and why?',
+    'What would make tomorrow 1% better than today?', 'What surprised me today?',
+  ];
+  let pi = (doy * 7) % PROMPTS.length;
+  const showPrompt = () => ($('#prompt-text').textContent = PROMPTS[pi]);
+  $('#prompt-next').onclick = () => { pi = (pi + 1) % PROMPTS.length; showPrompt(); };
+  $('#prompt-use').onclick = () => {
+    const ta = $('#diary-say');
+    ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, '') + '\n\n' : '') + PROMPTS[pi] + '\n';
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); saveDiary();
+  };
+  const wordCount = () => ['#diary-did', '#diary-say', '#diary-grateful'].map((s) => $(s).value).join(' ').split(/\s+/).filter(Boolean).length;
+
+  // ---------- memories ("on this day") ----------
+  function renderMemories() {
+    const back = [[7, 'One week ago'], [30, 'One month ago'], [90, 'Three months ago'], [365, 'One year ago']];
+    const items = back.map(([n, label]) => {
+      const d = new Date(); d.setDate(d.getDate() - n);
+      const k = dayKey(d), e = data.diary[k], m = data.mood[k];
+      if (!e && !(m && m.value)) return '';
+      const text = e ? (e.say || e.did || e.grateful) : (m.note || '');
+      return `<div class="memory"><b>${label} · ${fmtDay(k)} ${m && m.value ? MOODS[m.value - 1].e : ''}</b>${text ? `<p>${esc(text)}</p>` : ''}
+        <button class="link small-text" data-mem="${k}">Read that day</button></div>`;
+    }).join('');
+    $('#memories').hidden = !items;
+    $('#memories-list').innerHTML = items;
+    $$('[data-mem]').forEach((b) => (b.onclick = () => { dDate.value = mDate.value = b.dataset.mem; loadDiary(); renderMood(); openTab('diary'); }));
+  }
+
+  // ---------- weekly report ----------
+  let weekOffset = 0;
+  function renderReport() {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7) + weekOffset * 7); // Monday
+    const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+    const keys = days.map(dayKey);
+    const end = days[6];
+    $('#week-label').textContent = weekOffset === 0 ? 'This week' : `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    $('#week-next').disabled = weekOffset >= 0;
+    const diaryDays = keys.filter((k) => data.diary[k]).length;
+    const moods = keys.map((k) => data.mood[k] && data.mood[k].value).filter(Boolean);
+    const avg = moods.length ? moods.reduce((a, b) => a + b) / moods.length : 0;
+    const mins = data.sessions.filter((s) => keys.includes(s.date)).reduce((a, s) => a + s.minutes, 0);
+    const habitsDone = keys.reduce((a, k) => a + (data.habits[k] || []).length, 0);
+    const goals = keys.filter((k) => data.goals[k] && data.goals[k].done).length;
+    const fc = {}; keys.forEach((k) => ((data.mood[k] || {}).feelings || []).forEach((f) => (fc[f] = (fc[f] || 0) + 1)));
+    const topF = Object.entries(fc).sort((a, b) => b[1] - a[1])[0];
+    const words = keys.reduce((a, k) => { const e = data.diary[k]; return a + (e ? [e.did, e.say, e.grateful].join(' ').split(/\s+/).filter(Boolean).length : 0); }, 0);
+    const active = keys.filter(activeDay).length;
+    const cheer = active >= 6 ? '🔥 Amazing week — you showed up almost every day!'
+      : active >= 4 ? '💪 Strong week. Keep the rhythm going!'
+      : active >= 1 ? '🌱 Every day you show up counts. Try one more day next week.'
+      : weekOffset === 0 ? '✨ A fresh week — start with one small step today.' : 'No records this week.';
+    $('#report-body').innerHTML = `
+      <div class="week-dots">${days.map((d, i) => { const m = data.mood[keys[i]]; return `<div><span class="e">${m && m.value ? MOODS[m.value - 1].e : '·'}</span>${d.toLocaleDateString(undefined, { weekday: 'short' })}</div>`; }).join('')}</div>
+      <div class="report-grid">
+        <div><b>${diaryDays}/7</b><span>days with diary</span></div>
+        <div><b>${avg ? MOODS[Math.round(avg) - 1].e + ' ' + avg.toFixed(1) : '–'}</b><span>average mood</span></div>
+        <div><b>${Math.round(mins)}</b><span>minutes meditated</span></div>
+        <div><b>${habitsDone}</b><span>habits completed</span></div>
+        <div><b>${goals}</b><span>daily goals done</span></div>
+        <div><b>${words}</b><span>words written</span></div>
+      </div>
+      ${topF ? `<p class="muted" style="margin:12px 0 0">Most common feeling: <b>${esc(topF[0])}</b> (${topF[1]}×)</p>` : ''}
+      <p class="cheer">${cheer}</p>`;
+  }
+  $('#week-prev').onclick = () => { weekOffset--; renderReport(); };
+  $('#week-next').onclick = () => { if (weekOffset < 0) { weekOffset++; renderReport(); } };
+
+  // ---------- theme ----------
+  const THEME_KEY = 'dailyPath.theme';
+  const theme = (() => { try { return JSON.parse(localStorage.getItem(THEME_KEY)) || {}; } catch { return {}; } })();
+  const MODES = [['auto', '🌗 Auto'], ['light', '☀️ Light'], ['dark', '🌙 Dark']];
+  const ACCENTS = [['green', '#3f7d6e'], ['blue', '#3b6fb6'], ['sky', '#2a8fa8'], ['purple', '#7b5ea7'], ['rose', '#c0587a'], ['amber', '#b7791f']];
+  function applyTheme() {
+    const root = document.documentElement, mode = theme.mode || 'auto', accent = theme.accent || 'green';
+    if (mode === 'auto') delete root.dataset.mode; else root.dataset.mode = mode;
+    if (accent === 'green') delete root.dataset.accent; else root.dataset.accent = accent;
+    localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+    $$('#mode-chips button').forEach((b) => b.classList.toggle('sel', b.dataset.mode === mode));
+    $$('#accent-chips button').forEach((b) => b.classList.toggle('sel', b.dataset.accent === accent));
+    const meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#1f2a44';
+  }
+  $('#mode-chips').innerHTML = MODES.map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('');
+  $('#accent-chips').innerHTML = ACCENTS.map(([k, c]) => `<button data-accent="${k}" style="background:${c}" aria-label="${k}"></button>`).join('');
+  $$('#mode-chips button').forEach((b) => (b.onclick = () => { theme.mode = b.dataset.mode; applyTheme(); }));
+  $$('#accent-chips button').forEach((b) => (b.onclick = () => { theme.accent = b.dataset.accent; applyTheme(); }));
+
+  // ---------- PIN lock ----------
+  // Note: this keeps casual eyes out on a shared device. It is not encryption.
+  const PIN_KEY = 'dailyPath.pin';
+  const hashPin = async (pin) => {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('daily-path:' + pin));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+  const showLock = () => { $('#lock').hidden = false; $('#lock-pin').value = ''; $('#lock-msg').textContent = ''; setTimeout(() => $('#lock-pin').focus(), 50); };
+  async function tryUnlock() {
+    if ((await hashPin($('#lock-pin').value)) === localStorage.getItem(PIN_KEY)) { $('#lock').hidden = true; return; }
+    $('#lock-msg').textContent = 'Wrong PIN, try again';
+    const box = $('.lock-box'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    $('#lock-pin').value = '';
+  }
+  $('#lock-go').onclick = tryUnlock;
+  $('#lock-pin').addEventListener('keydown', (e) => e.key === 'Enter' && tryUnlock());
+  $('#lock-forgot').onclick = () => {
+    if (confirm('Forgot your PIN?\n\nYou can remove the PIN, but for your privacy this also ERASES all records on this device. You can restore them afterwards from a backup file.\n\nErase everything and remove the PIN?')) {
+      localStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); location.reload();
+    }
+  };
+  function renderPin() {
+    const has = !!localStorage.getItem(PIN_KEY);
+    $('#pin-status').textContent = has ? '🔒 PIN is on. The site asks for it each time you open it.' : 'Add a PIN so others using this device can’t read your diary.';
+    $('#pin-set').textContent = has ? 'Change PIN' : 'Set PIN';
+    $('#pin-remove').hidden = $('#pin-lock-now').hidden = !has;
+  }
+  $('#pin-set').onclick = async () => {
+    const v = $('#pin-new').value.trim();
+    if (!/^\d{4,8}$/.test(v)) return alert('Please use 4 to 8 digits.');
+    if (prompt('Type the new PIN again to confirm:') !== v) return alert('The PINs did not match. Try again.');
+    localStorage.setItem(PIN_KEY, await hashPin(v)); $('#pin-new').value = ''; renderPin(); alert('PIN set ✓ Don’t forget it!');
+  };
+  $('#pin-remove').onclick = () => { if (confirm('Remove the PIN lock?')) { localStorage.removeItem(PIN_KEY); renderPin(); } };
+  $('#pin-lock-now').onclick = showLock;
+  // lock again if the app was in the background for 5+ minutes
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (localStorage.getItem(PIN_KEY) && hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) showLock();
+  });
+  if (localStorage.getItem(PIN_KEY)) showLock();
+
   // ---------- init ----------
   function init() {
     $('#today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     dDate.value = mDate.value = TODAY;
     dDate.max = mDate.max = TODAY;
-    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); setDuration(5); renderSessions(); refreshToday();
+    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); showPrompt(); renderMemories(); renderReport(); applyTheme(); renderPin(); setDuration(5); renderSessions(); refreshToday();
     const h = location.hash.slice(1);
     if (h && $(`#tab-${h}`)) openTab(h);
   }
