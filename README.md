@@ -13,3 +13,5 @@ All records stay private in your own browser (nothing is uploaded). Use **Histor
 Install it on your phone/computer like an app ("Add to Home Screen" / "Install"); it also works offline.
 
 **New:** PIN lock, diary writing prompts + word count, "Memories" from 1 week / 1 month / 3 months / 1 year ago, weekly report, light/dark mode and 6 colour themes (History → Settings).
+
+**New:** 中文 / English switch (Chinese quotes & prompts), voice input for the diary (🎤), monthly calendar, how-do-you-feel note after meditating, meditation stats with a 14-day chart.

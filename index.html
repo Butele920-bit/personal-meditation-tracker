@@ -36,9 +36,12 @@
       <h1>My Daily Path</h1>
       <p id="today-label" class="muted"></p>
     </div>
-    <div class="streak" title="Days in a row with a diary, mood or meditation">
-      <span id="streak-num">0</span>
-      <small>day streak</small>
+    <div class="top-right">
+      <button id="lang-btn" class="lang-btn" aria-label="Language">中文</button>
+      <div class="streak" title="Days in a row with a diary, mood or meditation">
+        <span id="streak-num">0</span>
+        <small>day streak</small>
+      </div>
     </div>
   </header>
 
@@ -114,7 +117,7 @@
           <h2>Diary</h2>
           <input id="diary-date" type="date" />
         </div>
-        <label for="diary-did">What did I do today?</label>
+        <div class="label-row"><label for="diary-did">What did I do today?</label><button class="mic ghost small" data-target="diary-did">🎤 Speak</button></div>
         <textarea id="diary-did" rows="5" placeholder="Work, study, people I met, small wins…"></textarea>
         <div class="prompt">
           <span>💡 <span id="prompt-text"></span></span>
@@ -123,7 +126,7 @@
             <button id="prompt-next" class="ghost small">Another idea</button>
           </div>
         </div>
-        <label for="diary-say">What do I want to say?</label>
+        <div class="label-row"><label for="diary-say">What do I want to say?</label><button class="mic ghost small" data-target="diary-say">🎤 Speak</button></div>
         <textarea id="diary-say" rows="6" placeholder="Thoughts, worries, hopes, lessons, gratitude…"></textarea>
         <label for="diary-grateful">One thing I'm grateful for</label>
         <input id="diary-grateful" type="text" placeholder="…" />
@@ -184,6 +187,15 @@
           <button id="timer-start" class="primary">Start</button>
           <button id="timer-reset" class="ghost">Reset</button>
         </div>
+        <div id="med-reflect" class="reflect" hidden>
+          <p><b>How do you feel now?</b></p>
+          <div class="moods" id="reflect-moods"></div>
+          <input id="reflect-note" type="text" placeholder="A few words about this meditation (optional)" />
+          <div class="row center-row">
+            <button id="reflect-save" class="primary small">Save</button>
+            <button id="reflect-skip" class="ghost small">Skip</button>
+          </div>
+        </div>
         <div class="sound-row">
           <span class="muted">Background sound:</span>
           <div class="chips" id="sound-chips"></div>
@@ -191,6 +203,16 @@
         <label class="inline"><input id="interval-bell" type="checkbox" /> Gentle bell every 5 minutes</label>
         <label class="inline"><input id="breath-guide" type="checkbox" checked /> Breathing guide (in 4s · out 6s)</label>
         <label class="inline"><input id="bell-on" type="checkbox" checked /> Bell at start &amp; end</label>
+      </div>
+      <div class="card">
+        <h2>🧘 Meditation stats</h2>
+        <div class="report-grid three">
+          <div><b id="med-count">0</b><span>sessions</span></div>
+          <div><b id="med-total">0</b><span>total minutes</span></div>
+          <div><b id="med-streak">0</b><span>days in a row</span></div>
+        </div>
+        <p class="muted small-text" style="margin:14px 0 4px">Last 14 days (minutes)</p>
+        <div id="med-chart"></div>
       </div>
       <div class="card">
         <h2>Recent sessions</h2>
@@ -213,6 +235,18 @@
       </div>
       <div class="card">
         <div class="row between">
+          <h2>📅 Calendar</h2>
+          <div class="row week-nav">
+            <button id="cal-prev" class="ghost small" aria-label="Previous month">‹</button>
+            <span id="cal-label" class="muted small-text"></span>
+            <button id="cal-next" class="ghost small" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div id="calendar" class="calendar"></div>
+        <p class="muted small-text">Tap a day to read or write that day.</p>
+      </div>
+      <div class="card">
+        <div class="row between">
           <h2>Past days</h2>
           <input id="search" type="search" placeholder="Search diary…" />
         </div>
@@ -228,6 +262,8 @@
       </div>
       <div class="card">
         <h2>⚙️ Settings</h2>
+        <label>Language</label>
+        <div class="chips" id="lang-chips"><button data-lang="zh">中文</button><button data-lang="en">English</button></div>
         <label>Light or dark</label>
         <div class="chips" id="mode-chips"></div>
         <label>Colour</label>
@@ -247,6 +283,7 @@
   <footer class="muted">Day by day, a little better. 🌱
     <button id="install-btn" class="ghost small" hidden>Install as app</button>
   </footer>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

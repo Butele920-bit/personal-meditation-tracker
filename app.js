@@ -3,6 +3,8 @@
   const KEY = 'dailyPath.v1';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
+  const { T, LANG, LOC, countWords } = window.I18N;
+  window.I18N.translatePage();
 
   // ---------- data ----------
   const DEFAULT_HABITS = ['💧 Drink water', '🏃 Exercise', '📖 Read', '😴 Sleep early'];
@@ -15,12 +17,12 @@
   const pad = (n) => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  const fmtDay = (k) => fromKey(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtDay = (k) => fromKey(k).toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   const TODAY = dayKey();
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- quotes ----------
-  const QUOTES = [
+  const EN_QUOTES = [
     ['Small steps every day add up to big results.', 'Unknown'],
     ['The secret of getting ahead is getting started.', 'Mark Twain'],
     ['It does not matter how slowly you go as long as you do not stop.', 'Confucius'],
@@ -53,9 +55,10 @@
     ['Strive for progress, not perfection.', 'Unknown'],
     ['The mind is everything. What you think, you become.', 'Buddha (attributed)'],
   ];
+  const QUOTES = LANG === 'zh' ? window.I18N.ZH_QUOTES : EN_QUOTES;
   const doy = Math.floor((fromKey(TODAY) - new Date(fromKey(TODAY).getFullYear(), 0, 0)) / 864e5);
   // Your own words come first in the rotation, so you see them often.
-  const pool = () => [...data.myQuotes.map((q) => [q.text, q.by || 'Me']), ...QUOTES];
+  const pool = () => [...data.myQuotes.map((q) => [q.text, q.by || T('Me')]), ...QUOTES];
   let qi = doy % pool().length;
   const showQuote = () => { const all = pool(), q = all[qi % all.length]; $('#quote-text').textContent = `“${q[0]}”`; $('#quote-author').textContent = `— ${q[1]}`; };
   $('#quote-next').onclick = () => { qi = (qi + 1) % pool().length; showQuote(); };
@@ -75,7 +78,8 @@
   const openTab = (name) => {
     $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     $$('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
-    if (name === 'history') { renderHistory(); renderReport(); }
+    if (name === 'history') { renderHistory(); renderReport(); renderCalendar(); }
+    if (name === 'meditate') renderMedStats();
     if (name === 'mood') { renderMoodStrip(); renderMoodChart(); }
     location.hash = name;
     window.scrollTo({ top: 0 });
@@ -90,7 +94,7 @@
     $('#diary-did').value = e.did || '';
     $('#diary-say').value = e.say || '';
     $('#diary-grateful').value = e.grateful || '';
-    if (typeof wordCount === 'function') $('#diary-saved').textContent = `Saves automatically · ${wordCount()} words`;
+    if (typeof wordCount === 'function') $('#diary-saved').textContent = `${T('Saves automatically')} · ${wordCount()} ${T('words')}`;
   };
   let diaryTimer;
   const saveDiary = () => {
@@ -99,8 +103,8 @@
     else delete data.diary[dDate.value];
     save();
     clearTimeout(diaryTimer);
-    $('#diary-saved').textContent = `Saved ✓ · ${wordCount()} words`;
-    diaryTimer = setTimeout(() => ($('#diary-saved').textContent = `Saves automatically · ${wordCount()} words`), 1500);
+    $('#diary-saved').textContent = `${T('Saved ✓')} · ${wordCount()} ${T('words')}`;
+    diaryTimer = setTimeout(() => ($('#diary-saved').textContent = `${T('Saves automatically')} · ${wordCount()} ${T('words')}`), 1500);
     refreshToday();
   };
   ['#diary-did', '#diary-say', '#diary-grateful'].forEach((s) => $(s).addEventListener('input', saveDiary));
@@ -122,9 +126,9 @@
     data.mood[k] = { ...moodOf(k), ...patch, updated: Date.now() };
     save(); renderMood(); renderMoodStrip(); renderMoodChart(); refreshToday();
   };
-  $('#mood-buttons').innerHTML = MOODS.map((m) => `<button data-v="${m.v}"><span class="emo">${m.e}</span><span>${m.l}</span></button>`).join('');
+  $('#mood-buttons').innerHTML = MOODS.map((m) => `<button data-v="${m.v}"><span class="emo">${m.e}</span><span>${T(m.l)}</span></button>`).join('');
   $$('#mood-buttons button').forEach((b) => (b.onclick = () => setMood({ value: +b.dataset.v })));
-  $('#feeling-chips').innerHTML = FEELINGS.map((f) => `<button data-f="${f}">${f}</button>`).join('');
+  $('#feeling-chips').innerHTML = FEELINGS.map((f) => `<button data-f="${f}">${T(f)}</button>`).join('');
   $$('#feeling-chips button').forEach((b) => (b.onclick = () => {
     const cur = new Set(moodOf(mDate.value).feelings || []);
     cur.has(b.dataset.f) ? cur.delete(b.dataset.f) : cur.add(b.dataset.f);
@@ -169,7 +173,7 @@
   ring.style.strokeDasharray = CIRC;
   let total = 5 * 60, left = total, running = false, endAt = 0, tick, breathTimer, wakeLock, lastIntervalBell = 0;
 
-  $('#presets').innerHTML = PRESETS.map((m) => `<button data-m="${m}">${m} min</button>`).join('');
+  $('#presets').innerHTML = PRESETS.map((m) => `<button data-m="${m}">${m} ${T('min')}</button>`).join('');
   $$('#presets button').forEach((b) => (b.onclick = () => setDuration(+b.dataset.m)));
   $('#custom-set').onclick = () => { const v = +$('#custom-min').value; if (v > 0 && v <= 180) setDuration(v); };
 
@@ -210,7 +214,7 @@
     const cycle = (inhale) => {
       if (!running) return;
       el.className = `breath on ${inhale ? 'in' : 'out'}`;
-      txt.textContent = inhale ? 'Breathe in…' : 'Breathe out…';
+      txt.textContent = inhale ? T('Breathe in…') : T('Breathe out…');
       breathTimer = setTimeout(() => cycle(!inhale), inhale ? 4000 : 6000);
     };
     cycle(true);
@@ -221,7 +225,7 @@
     if (left <= 0) left = total;
     running = true;
     endAt = Date.now() + left * 1000;
-    $('#timer-start').textContent = 'Pause';
+    $('#timer-start').textContent = T('Pause');
     if (left === total) { lastIntervalBell = 0; bell(); }
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* ignore */ }
     startSound();
@@ -237,7 +241,7 @@
   function pause() {
     running = false;
     clearInterval(tick);
-    $('#timer-start').textContent = 'Resume';
+    $('#timer-start').textContent = T('Resume');
     wakeLock?.release?.(); wakeLock = null;
     stopSound();
     breathe();
@@ -245,20 +249,21 @@
   function finish() {
     pause();
     left = 0; drawTimer();
-    $('#timer-start').textContent = 'Start';
+    $('#timer-start').textContent = T('Start');
     bell();
     data.sessions.unshift({ date: TODAY, at: Date.now(), minutes: Math.round(total / 6) / 10 });
-    save(); renderSessions(); refreshToday();
-    $('#breath-text').textContent = 'Well done 🙏';
+    save(); renderSessions(); renderMedStats(); refreshToday();
+    $('#breath-text').textContent = T('Well done 🙏');
+    openReflect();
   }
   $('#timer-start').onclick = () => (running ? pause() : start());
-  $('#timer-reset').onclick = () => { pause(); left = total; $('#timer-start').textContent = 'Start'; drawTimer(); };
+  $('#timer-reset').onclick = () => { pause(); left = total; $('#timer-start').textContent = T('Start'); drawTimer(); };
 
   function renderSessions() {
     const list = data.sessions.slice(0, 10);
     $('#session-list').innerHTML = list.length
-      ? list.map((s) => `<li><span>${fmtDay(s.date)}</span><b>${s.minutes} min</b></li>`).join('')
-      : '<li class="muted">No sessions yet — try 3 minutes today.</li>';
+      ? list.map((s) => `<li><span>${fmtDay(s.date)}${s.feel ? ' ' + MOODS[s.feel - 1].e : ''}${s.note ? `<span class="sess-note">${esc(s.note)}</span>` : ''}</span><b>${s.minutes} ${T('min')}</b></li>`).join('')
+      : `<li class="muted">${T('No sessions yet — try 3 minutes today.')}</li>`;
   }
 
   // ---------- today / stats / streak ----------
@@ -288,22 +293,22 @@
     const rows = [...keys].sort().reverse().filter((k) => {
       if (!q) return true;
       const e = data.diary[k] || {}, m = data.mood[k] || {};
-      return [e.did, e.say, e.grateful, m.note, ...(m.feelings || [])].join(' ').toLowerCase().includes(q);
+      return [e.did, e.say, e.grateful, m.note, ...(m.feelings || []), ...(m.feelings || []).map(T)].join(' ').toLowerCase().includes(q);
     }).map((k) => {
       const e = data.diary[k] || {}, m = data.mood[k] || {};
       const mins = data.sessions.filter((s) => s.date === k).reduce((a, s) => a + s.minutes, 0);
       return `<div class="day">
         <div class="day-head"><b>${m.value ? MOODS[m.value - 1].e + ' ' : ''}${fmtDay(k)}</b>
-          <button class="link" data-edit="${k}">Edit</button></div>
-        ${(m.feelings || []).map((f) => `<span class="tag">${esc(f)}</span>`).join('')}
-        ${mins ? `<span class="tag">🧘 ${Math.round(mins * 10) / 10} min</span>` : ''}
-        ${e.did ? `<p><b>Did:</b> ${esc(e.did)}</p>` : ''}
-        ${e.say ? `<p><b>Thoughts:</b> ${esc(e.say)}</p>` : ''}
-        ${e.grateful ? `<p><b>Grateful for:</b> ${esc(e.grateful)}</p>` : ''}
-        ${m.note ? `<p><b>Feeling:</b> ${esc(m.note)}</p>` : ''}
+          <button class="link" data-edit="${k}">${T('Edit')}</button></div>
+        ${(m.feelings || []).map((f) => `<span class="tag">${esc(T(f))}</span>`).join('')}
+        ${mins ? `<span class="tag">🧘 ${Math.round(mins * 10) / 10} ${T('min')}</span>` : ''}
+        ${e.did ? `<p><b>${T('Did:')}</b> ${esc(e.did)}</p>` : ''}
+        ${e.say ? `<p><b>${T('Thoughts:')}</b> ${esc(e.say)}</p>` : ''}
+        ${e.grateful ? `<p><b>${T('Grateful for:')}</b> ${esc(e.grateful)}</p>` : ''}
+        ${m.note ? `<p><b>${T('Feeling:')}</b> ${esc(m.note)}</p>` : ''}
       </div>`;
     });
-    $('#history-list').innerHTML = rows.join('') || '<p class="muted">Nothing here yet. Your story starts today.</p>';
+    $('#history-list').innerHTML = rows.join('') || `<p class="muted">${T('Nothing here yet. Your story starts today.')}</p>`;
     $$('[data-edit]').forEach((b) => (b.onclick = () => { dDate.value = mDate.value = b.dataset.edit; loadDiary(); renderMood(); openTab('diary'); }));
   }
   $('#search').addEventListener('input', renderHistory);
@@ -321,7 +326,7 @@
     const f = ev.target.files[0]; if (!f) return;
     try {
       const incoming = JSON.parse(await f.text());
-      if (!confirm('Merge this backup into your current records?')) return;
+      if (!confirm(T('Merge this backup into your current records?'))) return;
       data.diary = { ...data.diary, ...(incoming.diary || {}) };
       data.mood = { ...data.mood, ...(incoming.mood || {}) };
       data.goals = { ...data.goals, ...(incoming.goals || {}) };
@@ -331,15 +336,15 @@
       data.myQuotes = [...data.myQuotes, ...(incoming.myQuotes || []).filter((q) => !mq.has(q.text))];
       const seen = new Set(data.sessions.map((s) => s.at));
       data.sessions = [...data.sessions, ...(incoming.sessions || []).filter((s) => !seen.has(s.at))].sort((a, b) => b.at - a.at);
-      save(); init(); alert('Backup restored ✓');
-    } catch { alert('Sorry, that file could not be read.'); }
+      save(); init(); alert(T('Backup restored ✓'));
+    } catch { alert(T('Sorry, that file could not be read.')); }
     ev.target.value = '';
   };
 
   // ---------- background sounds (generated, no downloads) ----------
   const SOUNDS = [['none', 'Silence'], ['rain', '🌧 Rain'], ['ocean', '🌊 Ocean'], ['brown', '🌫 Soft noise'], ['bowl', '🔔 Singing bowl']];
   let soundChoice = localStorage.getItem(KEY + '.sound') || 'none', soundNodes = [];
-  $('#sound-chips').innerHTML = SOUNDS.map(([k, l]) => `<button data-s="${k}">${l}</button>`).join('');
+  $('#sound-chips').innerHTML = SOUNDS.map(([k, l]) => `<button data-s="${k}">${T(l)}</button>`).join('');
   const markSound = () => $$('#sound-chips button').forEach((b) => b.classList.toggle('sel', b.dataset.s === soundChoice));
   $$('#sound-chips button').forEach((b) => (b.onclick = () => {
     soundChoice = b.dataset.s; localStorage.setItem(KEY + '.sound', soundChoice); markSound();
@@ -412,27 +417,27 @@
       pts.forEach((p, i) => { const v = p.m[field]; if (v) { path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; } else pen = false; });
       return path;
     };
-    const dots = pts.map((p, i) => (p.m.value ? `<circle cx="${x(i)}" cy="${y(p.m.value)}" r="4" class="c-mood"><title>${fmtDay(dayKey(p.d))}: ${MOODS[p.m.value - 1].l}</title></circle>` : '')).join('');
+    const dots = pts.map((p, i) => (p.m.value ? `<circle cx="${x(i)}" cy="${y(p.m.value)}" r="4" class="c-mood"><title>${fmtDay(dayKey(p.d))}: ${T(MOODS[p.m.value - 1].l)}</title></circle>` : '')).join('');
     const grid = MOODS.map((m) => `<line x1="${P}" x2="${W - P}" y1="${y(m.v)}" y2="${y(m.v)}" class="grid"/><text x="0" y="${y(m.v) + 6}" font-size="17">${m.e}</text>`).join('');
     const labels = [0, 10, 20, 29].map((i) => `<text x="${x(i)}" y="${H - 4}" class="axis" text-anchor="middle">${pts[i].d.getMonth() + 1}/${pts[i].d.getDate()}</text>`).join('');
     const any = pts.some((p) => p.m.value);
     $('#mood-chart').innerHTML = any
       ? `<svg viewBox="0 0 ${W} ${H}" class="chart">${grid}<path d="${line('energy')}" class="l-energy"/><path d="${line('value')}" class="l-mood"/>${dots}${labels}</svg>`
-      : '<p class="muted">Record your mood for a few days and your trend will appear here.</p>';
+      : `<p class="muted">${T('Record your mood for a few days and your trend will appear here.')}</p>`;
     const count = {};
     pts.forEach((p) => (p.m.feelings || []).forEach((f) => (count[f] = (count[f] || 0) + 1)));
     const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 6), max = top.length ? top[0][1] : 1;
     $('#feeling-bars').innerHTML = top.length
-      ? top.map(([f, n]) => `<div class="bar-row"><span>${esc(f)}</span><div class="bar"><i style="width:${(n / max) * 100}%"></i></div><b>${n}</b></div>`).join('')
-      : '<p class="muted">No feelings picked yet.</p>';
+      ? top.map(([f, n]) => `<div class="bar-row"><span>${esc(T(f))}</span><div class="bar"><i style="width:${(n / max) * 100}%"></i></div><b>${n}</b></div>`).join('')
+      : `<p class="muted">${T('No feelings picked yet.')}</p>`;
   }
 
   // ---------- habits ----------
   function renderHabits() {
     const doneToday = new Set(data.habits[TODAY] || []), editing = !$('#habit-editor').hidden;
     $('#habit-list').innerHTML = data.habitList.map((h, i) =>
-      `<button class="habit ${doneToday.has(h) ? 'sel' : ''}" data-h="${i}">${esc(h)}${editing ? ` <span class="x" data-delh="${i}">✕</span>` : ''}</button>`).join('')
-      || '<p class="muted">Add a habit you want to build.</p>';
+      `<button class="habit ${doneToday.has(h) ? 'sel' : ''}" data-h="${i}">${esc(T(h))}${editing ? ` <span class="x" data-delh="${i}">✕</span>` : ''}</button>`).join('')
+      || `<p class="muted">${T('Add a habit you want to build.')}</p>`;
     $$('#habit-list .habit').forEach((b) => (b.onclick = (ev) => {
       const h = data.habitList[+b.dataset.h];
       if (ev.target.dataset.delh !== undefined) { data.habitList.splice(+b.dataset.h, 1); save(); return renderHabits(); }
@@ -443,11 +448,11 @@
     // this week grid
     const days = [];
     for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
-    const head = `<div></div>${days.map((d) => `<div class="hw-day">${d.toLocaleDateString(undefined, { weekday: 'narrow' })}</div>`).join('')}`;
-    const rows = data.habitList.map((h) => `<div class="hw-name">${esc(h)}</div>${days.map((d) => `<div class="hw-cell ${(data.habits[dayKey(d)] || []).includes(h) ? 'on' : ''}"></div>`).join('')}`).join('');
+    const head = `<div></div>${days.map((d) => `<div class="hw-day">${d.toLocaleDateString(LOC, { weekday: 'narrow' })}</div>`).join('')}`;
+    const rows = data.habitList.map((h) => `<div class="hw-name">${esc(T(h))}</div>${days.map((d) => `<div class="hw-cell ${(data.habits[dayKey(d)] || []).includes(h) ? 'on' : ''}"></div>`).join('')}`).join('');
     $('#habit-week').innerHTML = data.habitList.length ? head + rows : '';
   }
-  $('#habit-edit').onclick = () => { const ed = $('#habit-editor'); ed.hidden = !ed.hidden; $('#habit-edit').textContent = ed.hidden ? 'Edit' : 'Done'; renderHabits(); };
+  $('#habit-edit').onclick = () => { const ed = $('#habit-editor'); ed.hidden = !ed.hidden; $('#habit-edit').textContent = ed.hidden ? T('Edit') : T('Done'); renderHabits(); };
   $('#habit-add').onclick = () => {
     const v = $('#habit-new').value.trim();
     if (v && !data.habitList.includes(v)) { data.habitList.push(v); save(); }
@@ -462,7 +467,7 @@
   $('#install-btn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install-btn').hidden = true; };
 
   // ---------- writing prompts ----------
-  const PROMPTS = [
+  const EN_PROMPTS = [
     'What made me smile today?', 'What is one thing I learned today?', 'What was hard today, and how did I handle it?',
     'Who helped me today, or who did I help?', 'What am I proud of this week?', 'What is worrying me, and what small step can I take?',
     'If tomorrow is a great day, what will I have done?', 'What do I want to remember about today?',
@@ -473,6 +478,7 @@
     'What is something I need to forgive myself for?', 'Which person do I want to spend more time with, and why?',
     'What would make tomorrow 1% better than today?', 'What surprised me today?',
   ];
+  const PROMPTS = LANG === 'zh' ? window.I18N.ZH_PROMPTS : EN_PROMPTS;
   let pi = (doy * 7) % PROMPTS.length;
   const showPrompt = () => ($('#prompt-text').textContent = PROMPTS[pi]);
   $('#prompt-next').onclick = () => { pi = (pi + 1) % PROMPTS.length; showPrompt(); };
@@ -481,7 +487,7 @@
     ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, '') + '\n\n' : '') + PROMPTS[pi] + '\n';
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); saveDiary();
   };
-  const wordCount = () => ['#diary-did', '#diary-say', '#diary-grateful'].map((s) => $(s).value).join(' ').split(/\s+/).filter(Boolean).length;
+  const wordCount = () => countWords(['#diary-did', '#diary-say', '#diary-grateful'].map((s) => $(s).value).join(' '));
 
   // ---------- memories ("on this day") ----------
   function renderMemories() {
@@ -491,8 +497,8 @@
       const k = dayKey(d), e = data.diary[k], m = data.mood[k];
       if (!e && !(m && m.value)) return '';
       const text = e ? (e.say || e.did || e.grateful) : (m.note || '');
-      return `<div class="memory"><b>${label} · ${fmtDay(k)} ${m && m.value ? MOODS[m.value - 1].e : ''}</b>${text ? `<p>${esc(text)}</p>` : ''}
-        <button class="link small-text" data-mem="${k}">Read that day</button></div>`;
+      return `<div class="memory"><b>${T(label)} · ${fmtDay(k)} ${m && m.value ? MOODS[m.value - 1].e : ''}</b>${text ? `<p>${esc(text)}</p>` : ''}
+        <button class="link small-text" data-mem="${k}">${T('Read that day')}</button></div>`;
     }).join('');
     $('#memories').hidden = !items;
     $('#memories-list').innerHTML = items;
@@ -507,7 +513,7 @@
     const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
     const keys = days.map(dayKey);
     const end = days[6];
-    $('#week-label').textContent = weekOffset === 0 ? 'This week' : `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    $('#week-label').textContent = weekOffset === 0 ? T('This week') : `${start.toLocaleDateString(LOC, { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString(LOC, { month: 'short', day: 'numeric' })}`;
     $('#week-next').disabled = weekOffset >= 0;
     const diaryDays = keys.filter((k) => data.diary[k]).length;
     const moods = keys.map((k) => data.mood[k] && data.mood[k].value).filter(Boolean);
@@ -517,23 +523,23 @@
     const goals = keys.filter((k) => data.goals[k] && data.goals[k].done).length;
     const fc = {}; keys.forEach((k) => ((data.mood[k] || {}).feelings || []).forEach((f) => (fc[f] = (fc[f] || 0) + 1)));
     const topF = Object.entries(fc).sort((a, b) => b[1] - a[1])[0];
-    const words = keys.reduce((a, k) => { const e = data.diary[k]; return a + (e ? [e.did, e.say, e.grateful].join(' ').split(/\s+/).filter(Boolean).length : 0); }, 0);
+    const words = keys.reduce((a, k) => { const e = data.diary[k]; return a + (e ? countWords([e.did, e.say, e.grateful].join(' ')) : 0); }, 0);
     const active = keys.filter(activeDay).length;
-    const cheer = active >= 6 ? '🔥 Amazing week — you showed up almost every day!'
+    const cheer = T(active >= 6 ? '🔥 Amazing week — you showed up almost every day!'
       : active >= 4 ? '💪 Strong week. Keep the rhythm going!'
       : active >= 1 ? '🌱 Every day you show up counts. Try one more day next week.'
-      : weekOffset === 0 ? '✨ A fresh week — start with one small step today.' : 'No records this week.';
+      : weekOffset === 0 ? '✨ A fresh week — start with one small step today.' : 'No records this week.');
     $('#report-body').innerHTML = `
-      <div class="week-dots">${days.map((d, i) => { const m = data.mood[keys[i]]; return `<div><span class="e">${m && m.value ? MOODS[m.value - 1].e : '·'}</span>${d.toLocaleDateString(undefined, { weekday: 'short' })}</div>`; }).join('')}</div>
+      <div class="week-dots">${days.map((d, i) => { const m = data.mood[keys[i]]; return `<div><span class="e">${m && m.value ? MOODS[m.value - 1].e : '·'}</span>${d.toLocaleDateString(LOC, { weekday: 'short' })}</div>`; }).join('')}</div>
       <div class="report-grid">
-        <div><b>${diaryDays}/7</b><span>days with diary</span></div>
-        <div><b>${avg ? MOODS[Math.round(avg) - 1].e + ' ' + avg.toFixed(1) : '–'}</b><span>average mood</span></div>
-        <div><b>${Math.round(mins)}</b><span>minutes meditated</span></div>
-        <div><b>${habitsDone}</b><span>habits completed</span></div>
-        <div><b>${goals}</b><span>daily goals done</span></div>
-        <div><b>${words}</b><span>words written</span></div>
+        <div><b>${diaryDays}/7</b><span>${T('days with diary')}</span></div>
+        <div><b>${avg ? MOODS[Math.round(avg) - 1].e + ' ' + avg.toFixed(1) : '–'}</b><span>${T('average mood')}</span></div>
+        <div><b>${Math.round(mins)}</b><span>${T('minutes meditated')}</span></div>
+        <div><b>${habitsDone}</b><span>${T('habits completed')}</span></div>
+        <div><b>${goals}</b><span>${T('daily goals done')}</span></div>
+        <div><b>${words}</b><span>${T('words written')}</span></div>
       </div>
-      ${topF ? `<p class="muted" style="margin:12px 0 0">Most common feeling: <b>${esc(topF[0])}</b> (${topF[1]}×)</p>` : ''}
+      ${topF ? `<p class="muted" style="margin:12px 0 0">${T('Most common feeling:')} <b>${esc(T(topF[0]))}</b> (${topF[1]}×)</p>` : ''}
       <p class="cheer">${cheer}</p>`;
   }
   $('#week-prev').onclick = () => { weekOffset--; renderReport(); };
@@ -554,7 +560,7 @@
     const meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#1f2a44';
   }
-  $('#mode-chips').innerHTML = MODES.map(([k, l]) => `<button data-mode="${k}">${l}</button>`).join('');
+  $('#mode-chips').innerHTML = MODES.map(([k, l]) => `<button data-mode="${k}">${T(l)}</button>`).join('');
   $('#accent-chips').innerHTML = ACCENTS.map(([k, c]) => `<button data-accent="${k}" style="background:${c}" aria-label="${k}"></button>`).join('');
   $$('#mode-chips button').forEach((b) => (b.onclick = () => { theme.mode = b.dataset.mode; applyTheme(); }));
   $$('#accent-chips button').forEach((b) => (b.onclick = () => { theme.accent = b.dataset.accent; applyTheme(); }));
@@ -569,30 +575,30 @@
   const showLock = () => { $('#lock').hidden = false; $('#lock-pin').value = ''; $('#lock-msg').textContent = ''; setTimeout(() => $('#lock-pin').focus(), 50); };
   async function tryUnlock() {
     if ((await hashPin($('#lock-pin').value)) === localStorage.getItem(PIN_KEY)) { $('#lock').hidden = true; return; }
-    $('#lock-msg').textContent = 'Wrong PIN, try again';
+    $('#lock-msg').textContent = T('Wrong PIN, try again');
     const box = $('.lock-box'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
     $('#lock-pin').value = '';
   }
   $('#lock-go').onclick = tryUnlock;
   $('#lock-pin').addEventListener('keydown', (e) => e.key === 'Enter' && tryUnlock());
   $('#lock-forgot').onclick = () => {
-    if (confirm('Forgot your PIN?\n\nYou can remove the PIN, but for your privacy this also ERASES all records on this device. You can restore them afterwards from a backup file.\n\nErase everything and remove the PIN?')) {
+    if (confirm(T('Forgot your PIN?\n\nYou can remove the PIN, but for your privacy this also ERASES all records on this device. You can restore them afterwards from a backup file.\n\nErase everything and remove the PIN?'))) {
       localStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); location.reload();
     }
   };
   function renderPin() {
     const has = !!localStorage.getItem(PIN_KEY);
-    $('#pin-status').textContent = has ? '🔒 PIN is on. The site asks for it each time you open it.' : 'Add a PIN so others using this device can’t read your diary.';
-    $('#pin-set').textContent = has ? 'Change PIN' : 'Set PIN';
+    $('#pin-status').textContent = T(has ? '🔒 PIN is on. The site asks for it each time you open it.' : 'Add a PIN so others using this device can’t read your diary.');
+    $('#pin-set').textContent = T(has ? 'Change PIN' : 'Set PIN');
     $('#pin-remove').hidden = $('#pin-lock-now').hidden = !has;
   }
   $('#pin-set').onclick = async () => {
     const v = $('#pin-new').value.trim();
-    if (!/^\d{4,8}$/.test(v)) return alert('Please use 4 to 8 digits.');
-    if (prompt('Type the new PIN again to confirm:') !== v) return alert('The PINs did not match. Try again.');
-    localStorage.setItem(PIN_KEY, await hashPin(v)); $('#pin-new').value = ''; renderPin(); alert('PIN set ✓ Don’t forget it!');
+    if (!/^\d{4,8}$/.test(v)) return alert(T('Please use 4 to 8 digits.'));
+    if (prompt(T('Type the new PIN again to confirm:')) !== v) return alert(T('The PINs did not match. Try again.'));
+    localStorage.setItem(PIN_KEY, await hashPin(v)); $('#pin-new').value = ''; renderPin(); alert(T('PIN set ✓ Don’t forget it!'));
   };
-  $('#pin-remove').onclick = () => { if (confirm('Remove the PIN lock?')) { localStorage.removeItem(PIN_KEY); renderPin(); } };
+  $('#pin-remove').onclick = () => { if (confirm(T('Remove the PIN lock?'))) { localStorage.removeItem(PIN_KEY); renderPin(); } };
   $('#pin-lock-now').onclick = showLock;
   // lock again if the app was in the background for 5+ minutes
   let hiddenAt = 0;
@@ -602,12 +608,102 @@
   });
   if (localStorage.getItem(PIN_KEY)) showLock();
 
+  // ---------- language switch ----------
+  $('#lang-btn').textContent = LANG === 'zh' ? 'EN' : '中文';
+  $('#lang-btn').onclick = () => window.I18N.setLang(LANG === 'zh' ? 'en' : 'zh');
+  $$('#lang-chips button').forEach((b) => { b.classList.toggle('sel', b.dataset.lang === LANG); b.onclick = () => window.I18N.setLang(b.dataset.lang); });
+
+  // ---------- voice input for the diary ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  $$('.mic').forEach((btn) => {
+    if (!SR) { btn.hidden = true; return; }
+    btn.onclick = () => {
+      if (rec) { rec.stop(); return; }
+      const ta = $('#' + btn.dataset.target);
+      const base = ta.value.trim() ? ta.value.replace(/\s*$/, '') + (LANG === 'zh' ? '' : ' ') : '';
+      rec = new SR();
+      rec.lang = LANG === 'zh' ? 'zh-CN' : 'en-US';
+      rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (e) => {
+        let t = '';
+        for (const r of e.results) t += r[0].transcript + (r.isFinal && LANG !== 'zh' ? ' ' : '');
+        ta.value = base + t; saveDiary();
+      };
+      rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') alert(T('Please allow the microphone to use voice input.')); };
+      rec.onend = () => { rec = null; btn.classList.remove('on'); btn.textContent = T('🎤 Speak'); };
+      try { rec.start(); btn.classList.add('on'); btn.textContent = T('■ Stop'); } catch { rec = null; }
+    };
+  });
+
+  // ---------- after-meditation reflection ----------
+  $('#reflect-moods').innerHTML = MOODS.map((m) => `<button data-v="${m.v}"><span class="emo">${m.e}</span><span>${T(m.l)}</span></button>`).join('');
+  let reflectFeel = 0;
+  $$('#reflect-moods button').forEach((b) => (b.onclick = () => {
+    reflectFeel = +b.dataset.v;
+    $$('#reflect-moods button').forEach((x) => x.classList.toggle('sel', x === b));
+  }));
+  function openReflect() {
+    reflectFeel = 0; $('#reflect-note').value = '';
+    $$('#reflect-moods button').forEach((x) => x.classList.remove('sel'));
+    $('#med-reflect').hidden = false;
+  }
+  $('#reflect-save').onclick = () => {
+    const s0 = data.sessions[0];
+    if (s0) { if (reflectFeel) s0.feel = reflectFeel; const n = $('#reflect-note').value.trim(); if (n) s0.note = n; save(); }
+    $('#med-reflect').hidden = true; renderSessions();
+  };
+  $('#reflect-skip').onclick = () => ($('#med-reflect').hidden = true);
+
+  // ---------- meditation stats ----------
+  function renderMedStats() {
+    const byDay = {};
+    data.sessions.forEach((s) => (byDay[s.date] = (byDay[s.date] || 0) + s.minutes));
+    $('#med-count').textContent = data.sessions.length;
+    $('#med-total').textContent = Math.round(data.sessions.reduce((a, s) => a + s.minutes, 0));
+    let n = 0; const d = new Date();
+    if (!byDay[dayKey(d)]) d.setDate(d.getDate() - 1);
+    while (byDay[dayKey(d)]) { n++; d.setDate(d.getDate() - 1); }
+    $('#med-streak').textContent = n;
+    const W = 600, H = 150, P = 20, days = [];
+    for (let i = 13; i >= 0; i--) { const x = new Date(); x.setDate(x.getDate() - i); days.push(x); }
+    const vals = days.map((x) => byDay[dayKey(x)] || 0), max = Math.max(10, ...vals);
+    const bw = (W - 2 * P) / 14;
+    $('#med-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="chart bars">${days.map((x, i) => {
+      const v = vals[i], h = v ? Math.max(4, (v / max) * (H - 50)) : 3, xx = P + i * bw + 4, y = H - 22 - h;
+      return `<rect x="${xx}" y="${y}" width="${bw - 8}" height="${h}" rx="4" class="${v ? '' : 'zero'}"><title>${fmtDay(dayKey(x))}: ${Math.round(v * 10) / 10} ${T('min')}</title></rect>`
+        + (v ? `<text x="${xx + (bw - 8) / 2}" y="${y - 5}" text-anchor="middle">${Math.round(v)}</text>` : '')
+        + `<text x="${xx + (bw - 8) / 2}" y="${H - 6}" text-anchor="middle">${x.getDate()}</text>`;
+    }).join('')}</svg>`;
+  }
+
+  // ---------- monthly calendar ----------
+  let calOffset = 0;
+  function renderCalendar() {
+    const first = new Date(); first.setDate(1); first.setMonth(first.getMonth() + calOffset);
+    const y = first.getFullYear(), mo = first.getMonth(), daysIn = new Date(y, mo + 1, 0).getDate();
+    $('#cal-label').textContent = first.toLocaleDateString(LOC, { year: 'numeric', month: 'long' });
+    $('#cal-next').disabled = calOffset >= 0;
+    const monday = new Date(2024, 0, 1); // a Monday, used for weekday names
+    const head = [...Array(7)].map((_, i) => { const d = new Date(monday); d.setDate(1 + i); return `<div class="cal-head">${d.toLocaleDateString(LOC, { weekday: 'narrow' })}</div>`; }).join('');
+    const blanks = '<div class="cal-blank"></div>'.repeat((first.getDay() + 6) % 7);
+    const cells = [...Array(daysIn)].map((_, i) => {
+      const k = dayKey(new Date(y, mo, i + 1)), m = data.mood[k];
+      const cls = ['cal-day', data.diary[k] ? 'has-diary' : '', k === TODAY ? 'today' : '', k > TODAY ? 'future' : ''].join(' ');
+      return `<button class="${cls}" data-cal="${k}">${m && m.value ? `<span class="e">${MOODS[m.value - 1].e}</span>` : ''}<span class="n">${i + 1}</span></button>`;
+    }).join('');
+    $('#calendar').innerHTML = head + blanks + cells;
+    $$('[data-cal]').forEach((b) => (b.onclick = () => { dDate.value = mDate.value = b.dataset.cal; loadDiary(); renderMood(); openTab('diary'); }));
+  }
+  $('#cal-prev').onclick = () => { calOffset--; renderCalendar(); };
+  $('#cal-next').onclick = () => { if (calOffset < 0) { calOffset++; renderCalendar(); } };
+
   // ---------- init ----------
   function init() {
-    $('#today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    $('#today-label').textContent = new Date().toLocaleDateString(LOC, { weekday: 'long', month: 'long', day: 'numeric' });
     dDate.value = mDate.value = TODAY;
     dDate.max = mDate.max = TODAY;
-    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); showPrompt(); renderMemories(); renderReport(); applyTheme(); renderPin(); setDuration(5); renderSessions(); refreshToday();
+    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); showPrompt(); renderMemories(); renderReport(); applyTheme(); renderPin(); setDuration(5); renderSessions(); refreshToday(); renderMedStats(); renderCalendar();
     const h = location.hash.slice(1);
     if (h && $(`#tab-${h}`)) openTab(h);
   }
