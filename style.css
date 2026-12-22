@@ -283,3 +283,29 @@ footer .small { margin-top: 8px; }
 .cal-day.today { border: 2px solid var(--accent); }
 .cal-day.future { opacity: .35; pointer-events: none; }
 .cal-blank { aspect-ratio: 1; }
+
+/* ---- English check ---- */
+.check-msg { margin: 10px 0; font-weight: 600; }
+.check-msg:empty { display: none; }
+#check-go:disabled { opacity: .6; cursor: default; }
+#check-card > details { border-top: 1px solid var(--line); padding: 12px 0; margin-top: 12px; }
+#check-card summary { cursor: pointer; font-weight: 600; }
+#check-card h3 { font-size: 1rem; margin: 20px 0 8px; }
+#check-card details textarea { margin-bottom: 10px; }
+.steps { padding-left: 20px; }
+.steps li { margin: 8px 0; }
+.band { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
+.band b { font-size: 2.4rem; line-height: 1; color: var(--accent); }
+.check-note { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+#check-result p { margin: 4px 0; overflow-wrap: anywhere; }
+#check-result .zh { color: var(--muted); }
+.crit { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.crit summary b { float: right; }
+.fixes { padding-left: 22px; margin: 0; }
+.fixes li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.fixes li:last-child { border-bottom: none; }
+.fixes .tag { display: inline-block; font-size: .75rem; background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
+.fixes .was { text-decoration: line-through; color: var(--muted); }
+.fixes .now { font-weight: 600; color: var(--accent); }
+.fixes .row { margin-top: 8px; }
+.fixes li.done { opacity: .6; }

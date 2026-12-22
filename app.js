@@ -8,7 +8,7 @@
 
   // ---------- data ----------
   const DEFAULT_HABITS = ['💧 Drink water', '🏃 Exercise', '📖 Read', '😴 Sleep early'];
-  const blank = () => ({ diary: {}, mood: {}, goals: {}, sessions: [], habits: {}, habitList: [...DEFAULT_HABITS], myQuotes: [] });
+  const blank = () => ({ diary: {}, mood: {}, goals: {}, sessions: [], habits: {}, habitList: [...DEFAULT_HABITS], myQuotes: [], checks: {} });
   let data;
   try { data = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); }
   catch { data = blank(); }
@@ -95,6 +95,7 @@
     $('#diary-say').value = e.say || '';
     $('#diary-grateful').value = e.grateful || '';
     if (typeof wordCount === 'function') $('#diary-saved').textContent = `${T('Saves automatically')} · ${wordCount()} ${T('words')}`;
+    renderCheck();
   };
   let diaryTimer;
   const saveDiary = () => {
@@ -105,10 +106,10 @@
     clearTimeout(diaryTimer);
     $('#diary-saved').textContent = `${T('Saved ✓')} · ${wordCount()} ${T('words')}`;
     diaryTimer = setTimeout(() => ($('#diary-saved').textContent = `${T('Saves automatically')} · ${wordCount()} ${T('words')}`), 1500);
-    refreshToday();
+    refreshToday(); renderCheck();
   };
   ['#diary-did', '#diary-say', '#diary-grateful'].forEach((s) => $(s).addEventListener('input', saveDiary));
-  dDate.onchange = loadDiary;
+  dDate.onchange = () => { if (!checking) checkMsg(''); loadDiary(); };
 
   // ---------- mood ----------
   const MOODS = [
@@ -302,6 +303,7 @@
           <button class="link" data-edit="${k}">${T('Edit')}</button></div>
         ${(m.feelings || []).map((f) => `<span class="tag">${esc(T(f))}</span>`).join('')}
         ${mins ? `<span class="tag">🧘 ${Math.round(mins * 10) / 10} ${T('min')}</span>` : ''}
+        ${data.checks[k] ? `<span class="tag">📝 IELTS ${data.checks[k].overall.toFixed(1)}</span>` : ''}
         ${e.did ? `<p><b>${T('Did:')}</b> ${esc(e.did)}</p>` : ''}
         ${e.say ? `<p><b>${T('Thoughts:')}</b> ${esc(e.say)}</p>` : ''}
         ${e.grateful ? `<p><b>${T('Grateful for:')}</b> ${esc(e.grateful)}</p>` : ''}
@@ -330,6 +332,7 @@
       data.diary = { ...data.diary, ...(incoming.diary || {}) };
       data.mood = { ...data.mood, ...(incoming.mood || {}) };
       data.goals = { ...data.goals, ...(incoming.goals || {}) };
+      data.checks = { ...data.checks, ...(incoming.checks || {}) };
       data.habits = { ...data.habits, ...(incoming.habits || {}) };
       data.habitList = [...new Set([...data.habitList, ...(incoming.habitList || [])])];
       const mq = new Set(data.myQuotes.map((q) => q.text));
@@ -583,7 +586,7 @@
   $('#lock-pin').addEventListener('keydown', (e) => e.key === 'Enter' && tryUnlock());
   $('#lock-forgot').onclick = () => {
     if (confirm(T('Forgot your PIN?\n\nYou can remove the PIN, but for your privacy this also ERASES all records on this device. You can restore them afterwards from a backup file.\n\nErase everything and remove the PIN?'))) {
-      localStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); location.reload();
+      localStorage.removeItem(KEY); localStorage.removeItem(PIN_KEY); localStorage.removeItem(AI_KEY); location.reload();
     }
   };
   function renderPin() {
@@ -698,12 +701,99 @@
   $('#cal-prev').onclick = () => { calOffset--; renderCalendar(); };
   $('#cal-next').onclick = () => { if (calOffset < 0) { calOffset++; renderCalendar(); } };
 
+  // ---------- English check (IELTS) ----------
+  const AI_KEY = 'dailyPath.claudeKey'; // kept apart from `data`, so it never goes into a backup
+  const CRIT_NAMES = { task: 'Ideas & development', coherence: 'Coherence & cohesion', vocabulary: 'Vocabulary', grammar: 'Grammar' };
+  const DIARY_FIELDS = ['#diary-did', '#diary-say', '#diary-grateful'];
+  const CHECK_ERRORS = {
+    'bad-key': 'This key was not accepted. Please check it and save it again.',
+    'no-access': 'This key cannot be used here. Your account or region may not have access.',
+    'no-credit': 'Your Claude API account has no credit left.',
+    'busy': 'The AI is busy. Please try again in a minute.',
+    'offline': 'Could not connect. Check your internet and try again.',
+    'refused': 'The AI declined to mark this entry.',
+    'bad-result': "Could not read the AI's answer. Please try again, and copy the whole answer if you are pasting it.",
+  };
+  let checking = false;
+  const diaryText = () => DIARY_FIELDS.map((s) => $(s).value.trim()).filter(Boolean).join('\n\n');
+  const checkMsg = (m, extra) => ($('#check-msg').textContent = m ? T(m) + (extra ? ' ' + extra : '') : '');
+  const showCheckError = (e) => (CHECK_ERRORS[e.message] ? checkMsg(CHECK_ERRORS[e.message]) : checkMsg('The check did not work:', e.message));
+  const longEnough = () => {
+    if ((diaryText().match(/[A-Za-z][A-Za-z'’]*/g) || []).length >= 20) return true;
+    checkMsg('Write at least 20 English words first, then check.'); return false;
+  };
+  const saveCheck = (day, text, result) => { data.checks[day] = { ...result, text, at: Date.now() }; save(); };
+
+  function renderCheck() {
+    const c = data.checks[dDate.value];
+    $('#check-go').textContent = T(c ? 'Check again' : 'Check my writing');
+    $('#check-go').disabled = checking;
+    if (!c) { $('#check-result').innerHTML = ''; return; }
+    const both = (en, zh) => `<p>${esc(en)}</p><p class="zh" lang="zh-CN">${esc(zh)}</p>`;
+    const done = c.improvements.filter((i) => i.done).length;
+    $('#check-result').innerHTML = `
+      ${c.text !== diaryText() ? `<p class="muted small-text">${T('You have changed the diary since this check. Check again for a new band.')}</p>` : ''}
+      <div class="band"><b>${c.overall.toFixed(1)}</b><span>${T('Estimated band')}</span></div>
+      <div class="check-note">${both(c.summary_en, c.summary_zh)}</div>
+      ${window.Checker.CRITERIA.map((k) => `<details class="crit"><summary><span>${T(CRIT_NAMES[k])}</span><b>${c.scores[k].band.toFixed(1)}</b></summary>${both(c.scores[k].en, c.scores[k].zh)}</details>`).join('')}
+      <h3>${T('My improvements')} ${c.improvements.length ? `<small class="muted">${done}/${c.improvements.length} ${T('fixed')}</small>` : ''}</h3>
+      ${c.improvements.length ? `<ol class="fixes">${c.improvements.map((i, n) => `<li class="${i.done ? 'done' : ''}">
+        <span class="tag">${esc(T(i.type))}</span>
+        <p class="was">${esc(i.original)}</p>
+        <p class="now">${esc(i.corrected)}</p>
+        ${both(i.why_en, i.why_zh)}
+        <div class="row">${i.done ? '' : `<button class="ghost small" data-fix="${n}">${T('Use this fix')}</button>`}
+          <button class="ghost small" data-done="${n}" aria-pressed="${i.done}">${T(i.done ? '✓ Done' : 'Mark as done')}</button></div>
+      </li>`).join('')}</ol>` : `<p>${T('No mistakes found. Great writing!')}</p>`}`;
+    $$('[data-done]').forEach((b) => (b.onclick = () => { const i = c.improvements[+b.dataset.done]; i.done = !i.done; save(); renderCheck(); }));
+    $$('[data-fix]').forEach((b) => (b.onclick = () => {
+      const i = c.improvements[+b.dataset.fix], el = DIARY_FIELDS.map((s) => $(s)).find((x) => x.value.includes(i.original));
+      if (!el) return alert(T('This text is no longer in your diary. You may have changed it already.'));
+      el.value = el.value.replace(i.original, () => i.corrected);
+      i.done = true; saveDiary();
+    }));
+  }
+
+  $('#check-go').onclick = async () => {
+    if (checking || !longEnough()) return;
+    const key = localStorage.getItem(AI_KEY);
+    if (!key) { checkMsg('Choose a way below. The free way needs no key.'); $('#check-free').open = true; return; }
+    const day = dDate.value, text = diaryText(); // the date may be changed while we wait
+    checking = true; renderCheck(); checkMsg('Checking… this can take up to a minute or two.');
+    try { saveCheck(day, text, await window.Checker.callClaude(key, text)); checkMsg(''); }
+    catch (e) { showCheckError(e); }
+    checking = false; renderCheck();
+  };
+  $('#free-copy').onclick = async () => {
+    if (!longEnough()) return;
+    try { await navigator.clipboard.writeText(window.Checker.buildPrompt(diaryText())); checkMsg('Copied ✓'); }
+    catch { checkMsg('Could not copy. Please allow clipboard access and try again.'); }
+  };
+  $('#free-show').onclick = () => {
+    try {
+      saveCheck(dDate.value, diaryText(), window.Checker.parseReply($('#free-reply').value));
+      $('#free-reply').value = ''; $('#check-free').open = false; checkMsg(''); renderCheck();
+      $('#check-card').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) { showCheckError(e); }
+  };
+  function renderKey() {
+    const has = !!localStorage.getItem(AI_KEY);
+    $('#key-status').textContent = T(has ? '🔑 Key saved in this browser.' : 'No key saved.');
+    $('#key-remove').hidden = !has;
+  }
+  $('#key-save').onclick = () => {
+    const v = $('#key-input').value.trim();
+    if (!v.startsWith('sk-ant-')) return alert(T('That does not look like a Claude API key. It should start with sk-ant-'));
+    localStorage.setItem(AI_KEY, v); $('#key-input').value = ''; checkMsg(''); renderKey();
+  };
+  $('#key-remove').onclick = () => { localStorage.removeItem(AI_KEY); renderKey(); };
+
   // ---------- init ----------
   function init() {
     $('#today-label').textContent = new Date().toLocaleDateString(LOC, { weekday: 'long', month: 'long', day: 'numeric' });
     dDate.value = mDate.value = TODAY;
     dDate.max = mDate.max = TODAY;
-    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); showPrompt(); renderMemories(); renderReport(); applyTheme(); renderPin(); setDuration(5); renderSessions(); refreshToday(); renderMedStats(); renderCalendar();
+    qi = data.myQuotes.length ? doy % data.myQuotes.length : doy % pool().length; showQuote(); loadDiary(); renderMood(); renderMoodStrip(); renderMoodChart(); renderHabits(); showPrompt(); renderMemories(); renderReport(); applyTheme(); renderPin(); renderKey(); setDuration(5); renderSessions(); refreshToday(); renderMedStats(); renderCalendar();
     const h = location.hash.slice(1);
     if (h && $(`#tab-${h}`)) openTab(h);
   }

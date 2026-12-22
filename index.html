@@ -132,6 +132,37 @@
         <input id="diary-grateful" type="text" placeholder="…" />
         <p id="diary-saved" class="muted small-text">Saves automatically as you type.</p>
       </div>
+
+      <div class="card" id="check-card">
+        <h2>📝 English check (IELTS)</h2>
+        <p class="muted small-text">AI marks this day's diary with the IELTS writing criteria and lists what to improve, with Chinese explanations.</p>
+        <button id="check-go" class="primary">Check my writing</button>
+        <p id="check-msg" class="check-msg" role="status"></p>
+        <div id="check-result"></div>
+
+        <details id="check-free">
+          <summary>Free way: use any AI chat</summary>
+          <ol class="steps">
+            <li>Copy your diary with the marking instructions. <button id="free-copy" class="ghost small">Copy</button></li>
+            <li>Paste it into any AI chat, such as Claude, and send it.</li>
+            <li>Copy the whole answer, paste it here, then tap Show my result.</li>
+          </ol>
+          <textarea id="free-reply" rows="4" placeholder="Paste the AI's answer here…"></textarea>
+          <button id="free-show" class="ghost">Show my result</button>
+        </details>
+
+        <details id="check-auto">
+          <summary>Automatic way: Claude API key</summary>
+          <p class="muted small-text">With a key, one tap does everything. You need an account with credit at platform.claude.com, and each check costs you a few US cents. The key is kept only in this browser and is not in your backup file.</p>
+          <p id="key-status" class="small-text"></p>
+          <div class="row">
+            <input id="key-input" type="password" autocomplete="off" placeholder="sk-ant-…" />
+            <button id="key-save" class="ghost small">Save key</button>
+            <button id="key-remove" class="ghost small" hidden>Remove key</button>
+          </div>
+        </details>
+        <p class="muted small-text">Your diary is sent to an AI only when you ask for a check. The bands are an AI estimate, not an official IELTS score.</p>
+      </div>
     </section>
 
     <!-- MOOD -->
@@ -254,7 +285,7 @@
       </div>
       <div class="card">
         <h2>Backup</h2>
-        <p class="muted">Everything is saved only in this browser on this device. Download a backup now and then so you never lose it.</p>
+        <p class="muted">Your records are saved only in this browser on this device. Download a backup now and then so you never lose it.</p>
         <div class="row">
           <button id="export-btn" class="ghost">Download backup</button>
           <label class="ghost button-like">Restore backup<input id="import-file" type="file" accept="application/json" hidden /></label>
@@ -284,6 +315,7 @@
     <button id="install-btn" class="ghost small" hidden>Install as app</button>
   </footer>
   <script src="i18n.js"></script>
+  <script src="checker.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
